@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AegisWG VPN</string>
+    <string name="tile_label">AegisWG VPN</string>
+    <string name="notification_channel_name">Статус VPN</string>
+    <string name="notification_channel_desc">Показывает состояние подключения WireGuard и статистику трафика</string>
+    <string name="action_disconnect">Отключить</string>
+    <string name="qr_prompt">Наведите камеру на QR-код конфигурации WireGuard</string>
+</resources>
