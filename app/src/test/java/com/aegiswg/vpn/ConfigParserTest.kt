@@ -110,4 +110,39 @@ class ConfigParserTest {
         assertEquals("aegis_wg", ConfigParser.sanitizeTunnelName("!!!"))
         assertEquals("Germany_VPS", ConfigParser.sanitizeTunnelName("Germany VPS"))
     }
+
+    @Test
+    fun rejectsOwnPublicKeyAsServerKey() {
+        val (clientPriv, clientPub) = ConfigParser.generateKeyPair()
+        val configWithSelfKey = """
+            [Interface]
+            PrivateKey = $clientPriv
+            Address = 10.0.0.2/32
+
+            [Peer]
+            PublicKey = $clientPub
+            AllowedIPs = 0.0.0.0/0
+            Endpoint = 1.2.3.4:51820
+        """.trimIndent()
+        val result = ConfigParser.parse(configWithSelfKey)
+        assertTrue(result is ParseResult.Error)
+        assertTrue((result as ParseResult.Error).message.contains("свой же ключ"))
+    }
+
+    @Test
+    fun validatesKeyFormatPlaceholdersAndWhitespace() {
+        assertTrue(ConfigParser.validateKey("<ПУБЛИЧНЫЙ_КЛЮЧ>", "PublicKey")!!.contains("заглушка"))
+        assertTrue(ConfigParser.validateKey("abc123", "PublicKey")!!.contains("44"))
+        val (priv, pub) = ConfigParser.generateKeyPair()
+        assertEquals(priv, ConfigParser.cleanKey("  $priv \n\u200B "))
+        assertEquals(null, ConfigParser.validateKey(" $pub\n", "PublicKey"))
+
+        val badEndpoint = com.aegiswg.vpn.data.ManualConfigDraft(
+            privateKey = priv,
+            address = "10.0.0.2/32",
+            peerPublicKey = pub,
+            endpoint = "1.2.3.4"
+        )
+        assertTrue(ConfigParser.validateDraft(badEndpoint)!!.contains("порт"))
+    }
 }

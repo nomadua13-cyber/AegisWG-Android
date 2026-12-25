@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Icon
@@ -27,17 +26,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aegiswg.vpn.data.TunnelProfile
+import com.aegiswg.vpn.ui.components.AddVpnSheet
 import com.aegiswg.vpn.ui.components.ImportUrlDialog
 import com.aegiswg.vpn.ui.components.ProfileEditorSheet
 import com.aegiswg.vpn.ui.screens.HomeScreen
-import com.aegiswg.vpn.ui.screens.ProfilesScreen
 import com.aegiswg.vpn.ui.screens.SettingsScreen
 import com.aegiswg.vpn.ui.screens.SplitTunnelScreen
 import com.aegiswg.vpn.ui.theme.AegisColors
 
 private enum class MainTab(val label: String, val icon: ImageVector) {
-    HOME("Главная", Icons.Rounded.Shield),
-    PROFILES("Профили", Icons.AutoMirrored.Rounded.ListAlt),
+    VPN("VPN", Icons.Rounded.Shield),
     SETTINGS("Настройки", Icons.Rounded.Settings)
 }
 
@@ -56,8 +54,9 @@ fun AegisApp(
     val isImportingUrl by viewModel.isImportingUrl.collectAsStateWithLifecycle()
     val urlImportError by viewModel.urlImportError.collectAsStateWithLifecycle()
 
-    var currentTab by remember { mutableStateOf(MainTab.HOME) }
+    var currentTab by remember { mutableStateOf(MainTab.VPN) }
     var showSplitTunnel by remember { mutableStateOf(false) }
+    var showAddSheet by remember { mutableStateOf(false) }
     var showEditor by remember { mutableStateOf(false) }
     var showUrlDialog by remember { mutableStateOf(false) }
     var editingProfile by remember { mutableStateOf<TunnelProfile?>(null) }
@@ -135,50 +134,23 @@ fun AegisApp(
                 )
             } else {
                 when (currentTab) {
-                    MainTab.HOME -> HomeScreen(
+                    MainTab.VPN -> HomeScreen(
                         state = state,
                         onToggleConnection = { viewModel.toggleConnection() },
                         onRefreshPing = { viewModel.refreshPing() },
-                        onOpenProfiles = { currentTab = MainTab.PROFILES },
-                        onOpenSettings = { currentTab = MainTab.SETTINGS },
-                        onOpenSplitTunnel = { showSplitTunnel = true },
+                        onOpenAddSheet = { showAddSheet = true },
                         onImportConf = onImportConf,
-                        onImportUrl = {
-                            viewModel.clearUrlImportError()
-                            showUrlDialog = true
-                        },
                         onScanQr = onScanQr,
-                        onAddManual = {
-                            editingProfile = null
-                            showEditor = true
-                        },
-                        onDismissError = { viewModel.clearError() }
-                    )
-
-                    MainTab.PROFILES -> ProfilesScreen(
-                        state = state,
-                        onImportConf = onImportConf,
-                        onImportUrl = {
-                            viewModel.clearUrlImportError()
-                            showUrlDialog = true
-                        },
-                        onScanQr = onScanQr,
-                        onImportQrGallery = onImportQrGallery,
-                        onAddManual = {
-                            editingProfile = null
-                            showEditor = true
-                        },
                         onSelectProfile = { profile -> viewModel.selectProfile(profile.id) },
-                        onConnectProfile = { profile ->
-                            viewModel.connectProfile(profile.id)
-                            currentTab = MainTab.HOME
-                        },
                         onEditProfile = { profile ->
                             editingProfile = profile
                             showEditor = true
                         },
                         onExportProfile = onExportProfile,
-                        onDeleteProfile = { profile -> viewModel.deleteProfile(profile) }
+                        onDeleteProfile = { profile -> viewModel.deleteProfile(profile) },
+                        onOpenSettings = { currentTab = MainTab.SETTINGS },
+                        onOpenSplitTunnel = { showSplitTunnel = true },
+                        onDismissError = { viewModel.clearError() }
                     )
 
                     MainTab.SETTINGS -> SettingsScreen(
@@ -193,6 +165,26 @@ fun AegisApp(
                 }
             }
         }
+    }
+
+    if (showAddSheet) {
+        AddVpnSheet(
+            onDismiss = { showAddSheet = false },
+            onImportConf = onImportConf,
+            onScanQr = onScanQr,
+            onImportQrGallery = onImportQrGallery,
+            onImportFromClipboard = { text ->
+                viewModel.importFromClipboard(text)
+            },
+            onImportUrl = {
+                viewModel.clearUrlImportError()
+                showUrlDialog = true
+            },
+            onAddManual = {
+                editingProfile = null
+                showEditor = true
+            }
+        )
     }
 
     if (showEditor) {

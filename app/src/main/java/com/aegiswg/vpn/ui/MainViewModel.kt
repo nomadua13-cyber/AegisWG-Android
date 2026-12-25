@@ -280,7 +280,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _urlImportError.value = null
     }
 
-    fun importFromUrl(rawUrl: String, customName: String, onSuccess: () -> Unit) {
+    fun importFromUrl(
+        rawUrl: String,
+        customName: String,
+        toastOnError: Boolean = false,
+        onSuccess: () -> Unit
+    ) {
         if (_isImportingUrl.value) return
         _isImportingUrl.value = true
         _urlImportError.value = null
@@ -289,7 +294,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             downloadResult.onSuccess { (suggestedName, content) ->
                 when (val parsed = ConfigParser.parse(content)) {
                     is ParseResult.Error -> {
-                        _urlImportError.value = "Ошибка конфига: ${parsed.message}"
+                        val errMsg = "Ошибка конфига: ${parsed.message}"
+                        _urlImportError.value = errMsg
+                        if (toastOnError) _toastMessage.tryEmit(errMsg)
                     }
                     is ParseResult.Success -> {
                         val finalName = customName.trim().ifEmpty { suggestedName }
@@ -301,11 +308,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }.onFailure { err ->
                 val msg = err.message ?: "Не удалось загрузить конфигурацию"
-                _urlImportError.value = if (msg.contains("CLEARTEXT", ignoreCase = true)) {
+                val friendly = if (msg.contains("CLEARTEXT", ignoreCase = true)) {
                     "Android блокирует http:// без шифрования. Используйте https://"
                 } else {
                     msg
                 }
+                _urlImportError.value = friendly
+                if (toastOnError) _toastMessage.tryEmit(friendly)
             }
             _isImportingUrl.value = false
         }
@@ -317,5 +326,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAutoReconnectOnBoot(enabled: Boolean) {
         repository.updateSettings { it.copy(autoReconnectOnBoot = enabled) }
+    }
+
+    fun importFromClipboard(rawText: String) {
+        val text = rawText.trim()
+        if (text.isEmpty()) {
+            _toastMessage.tryEmit("Буфер обмена пуст")
+            return
+        }
+        if (text.startsWith("http://", ignoreCase = true) ||
+            text.startsWith("https://", ignoreCase = true)
+        ) {
+            _toastMessage.tryEmit("Загружаю конфиг по ссылке...")
+            importFromUrl(text, customName = "", toastOnError = true) {}
+        } else {
+            importConfigText("Профиль ${repository.profiles.value.size + 1}", text, "Буфер")
+        }
     }
 }
